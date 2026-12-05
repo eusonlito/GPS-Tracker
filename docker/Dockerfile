@@ -1,4 +1,4 @@
-FROM php:8.4
+FROM php:8.5
 
 RUN printf "[mysql]\nskip-ssl\n" > /root/.my.cnf
 
@@ -15,7 +15,7 @@ RUN apt clean && apt autoclean && apt autoremove --assume-yes
 
 RUN pecl install redis
 
-RUN docker-php-ext-install bcmath bz2 intl mbstring opcache pdo_mysql pcntl sockets xsl zip
+RUN docker-php-ext-install bcmath bz2 intl mbstring pdo_mysql pcntl sockets xsl zip
 RUN docker-php-ext-enable redis
 
 COPY ./docker/php.ini /usr/local/etc/php/

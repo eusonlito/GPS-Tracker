@@ -1,6 +1,7 @@
 **/node_modules
 
 /.env
+/.env.testing
 /.git
 /.phpunit.cache
 /docker/README.md
