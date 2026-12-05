@@ -11,6 +11,22 @@ class UpdatePositionDelete extends ActionAbstract
      */
     public function handle(): Model
     {
+        $this->row = Model::query()->byId($this->row->id)->lockForUpdate()->firstOrFail();
+        $ids = $this->data['position_ids'];
+        $positions = $this->row->positions()->byIds($ids)->lockForUpdate()->pluck('id');
+
+        if (count($ids) !== $positions->count()) {
+            $this->exceptionValidator(__('trip-update-position.review-changed'));
+        }
+
+        if ($this->data['review'] !== null) {
+            $preview = $this->factory()->action($this->data)->updatePositionPreview();
+
+            if (!hash_equals($preview['review'], $this->data['review'])) {
+                $this->exceptionValidator(__('trip-update-position.review-changed'));
+            }
+        }
+
         $this->delete();
         $this->save();
 

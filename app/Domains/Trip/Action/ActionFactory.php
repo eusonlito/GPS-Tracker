@@ -86,6 +86,16 @@ class ActionFactory extends ActionFactoryAbstract
     }
 
     /**
+     * @return int
+     */
+    public function updatePositionClean(): int
+    {
+        $validate = $this->validate();
+
+        return $this->actionHandleTransaction(UpdatePositionClean::class, $validate->updatePositionDetect() + $validate->updatePositionPreview());
+    }
+
+    /**
      * @return \App\Domains\Trip\Model\Trip
      */
     public function updatePositionCreate(): Model
@@ -98,7 +108,23 @@ class ActionFactory extends ActionFactoryAbstract
      */
     public function updatePositionDelete(): Model
     {
-        return $this->actionHandle(UpdatePositionDelete::class, $this->validate()->updatePositionDelete());
+        return $this->actionHandleTransaction(UpdatePositionDelete::class, $this->validate()->updatePositionDelete());
+    }
+
+    /**
+     * @return array
+     */
+    public function updatePositionDetect(): array
+    {
+        return $this->actionHandle(UpdatePositionDetect::class, $this->validate()->updatePositionDetect());
+    }
+
+    /**
+     * @return array
+     */
+    public function updatePositionPreview(): array
+    {
+        return $this->actionHandle(UpdatePositionPreview::class, $this->validate()->updatePositionPreview());
     }
 
     /**

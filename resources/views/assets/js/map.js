@@ -1023,6 +1023,48 @@ export default class {
         return this;
     }
 
+    setPositionReview(positions, selected) {
+        if (this.reviewLayer) {
+            this.reviewLayer.remove();
+            this.reviewLayer = null;
+        }
+
+        if (!selected.size) {
+            this.getLayer().addLayer(this.line);
+            return;
+        }
+
+        this.getLayer().removeLayer(this.line);
+        this.reviewLayer = L.layerGroup().addTo(this.getMap());
+        const line = (points, options) => L.polyline(this.getLatLng(points), { weight: 4, interactive: false, ...options })
+            .addTo(this.reviewLayer);
+
+        for (let start = 0; start < positions.length;) {
+            const removed = selected.has(String(positions[start].id));
+            let end = start + 1;
+            while (end < positions.length && selected.has(String(positions[end].id)) === removed) {
+                end++;
+            }
+
+            if (removed) {
+                // A removed run includes its approach and departure, when present.
+                const run = positions.slice(Math.max(start - 1, 0), end + 1);
+                const style = { color: '#b91c1c', dashArray: '7 7' };
+                if (run.length === 1) {
+                    L.circleMarker(this.getLatLng(run[0]), { ...style, radius: 5, interactive: false }).addTo(this.reviewLayer);
+                } else {
+                    line(run, style);
+                }
+                if (start > 0 && end < positions.length) {
+                    line([positions[start - 1], positions[end]], { color: '#0369a1' });
+                }
+            } else if (end - start > 1) {
+                line(positions.slice(start, end), { color: '#64748b' });
+            }
+            start = end;
+        }
+    }
+
     setLine(points) {
         this.setLinePolycolor(points);
 

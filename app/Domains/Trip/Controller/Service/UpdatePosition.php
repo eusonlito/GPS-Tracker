@@ -11,6 +11,7 @@ use App\Domains\AlarmNotification\Model\Collection\AlarmNotification as AlarmNot
 use App\Domains\Position\Model\Collection\Position as PositionCollection;
 use App\Domains\Position\Model\Position as PositionModel;
 use App\Domains\Trip\Model\Trip as Model;
+use App\Domains\Trip\Validate\UpdatePositionDetect;
 
 class UpdatePosition extends ControllerAbstract
 {
@@ -33,6 +34,8 @@ class UpdatePosition extends ControllerAbstract
         return [
             'row' => $this->row,
             'alarms' => $this->alarms(),
+            'max_speed' => UpdatePositionDetect::MAX_SPEED,
+            'max_distance' => UpdatePositionDetect::MAX_DISTANCE,
             'positions' => $this->positions(),
             'notifications' => $this->notifications(),
         ];

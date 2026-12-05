@@ -47,6 +47,20 @@ class UpdatePosition extends UpdateAbstract
      */
     protected function responseJson(): JsonResponse
     {
+        if ($this->request->isMethod('post')) {
+            if ($this->request->input('_action') === 'updatePositionDetect') {
+                return $this->json(['candidates' => $this->factory()->fractal('candidate', $this->action()->updatePositionDetect())]);
+            }
+
+            if ($this->request->input('_action') === 'updatePositionPreview') {
+                $preview = $this->action()->updatePositionPreview();
+                $preview['before'] = helper()->unitDistanceHuman($preview['before']);
+                $preview['after'] = helper()->unitDistanceHuman($preview['after']);
+
+                return $this->json($preview);
+            }
+        }
+
         return $this->json($this->factory()->fractal('live', $this->responseJsonList()));
     }
 

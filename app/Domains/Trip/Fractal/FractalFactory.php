@@ -8,6 +8,23 @@ use App\Domains\Trip\Model\Trip as Model;
 class FractalFactory extends FractalAbstract
 {
     /**
+     * @param array $position
+     *
+     * @return array
+     */
+    protected function candidate(array $position): array
+    {
+        return $position + [
+            'evidence' => __('trip-update-position.evidence', [
+                'outbound' => helper()->unitDistanceHuman($position['distance']),
+                'seconds' => $position['seconds'],
+                'speed' => helper()->unitSpeedHuman($position['distance'] * 3.6 / $position['seconds']),
+                'direct' => helper()->unitDistanceHuman($position['return_distance']),
+            ]),
+        ];
+    }
+
+    /**
      * @param \App\Domains\Trip\Model\Trip $row
      *
      * @return array

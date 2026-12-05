@@ -2,17 +2,15 @@
 
 namespace App\Domains\Trip\Validate;
 
-use App\Domains\Core\Validate\ValidateAbstract;
-
-class UpdatePositionDelete extends ValidateAbstract
+class UpdatePositionDelete extends UpdatePositionPreview
 {
     /**
      * @return array
      */
     public function rules(): array
     {
-        return [
-            'position_ids' => ['bail', 'required', 'array'],
+        return parent::rules() + [
+            'review' => ['nullable', 'string', 'size:64'],
         ];
     }
 }

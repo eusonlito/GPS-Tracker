@@ -112,6 +112,6 @@ class UpdateNameDistanceTime extends ActionAbstract
      */
     protected function job(): void
     {
-        UpdateStatsJob::dispatch($this->row->id);
+        UpdateStatsJob::dispatch($this->row->id)->afterCommit();
     }
 }
