@@ -1,0 +1,11 @@
+---
+description: Fuente única de patrones globales de desarrollo de GPS Tracker.
+alwaysApply: true
+---
+
+Antes de implementar, modificar o revisar código, lee completo
+[AGENTS.md](../../AGENTS.md).
+Aplica también su lista de revisión antes de entregar. Este punto de entrada
+no contiene ni redefine patrones.
+
+@AGENTS.md
