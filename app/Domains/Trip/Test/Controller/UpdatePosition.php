@@ -51,7 +51,7 @@ class UpdatePosition extends ControllerAbstract
         $this->postAuthSuccess();
     }
 
-    public function testUpdatePositionDetectAndLiveUpdates(): void
+    public function testLiveUpdatesAndDetectLink(): void
     {
         [$user, , , $trip] = $this->createUserVehicleDeviceRow();
         $this->auth($user);
@@ -59,55 +59,14 @@ class UpdatePosition extends ControllerAbstract
         $url = $this->route(null, $trip->id);
         $positions = $this->createPositions($trip, [0, 5, 0]);
 
-        $this->postJson($url, $this->action('updatePositionDetect'))
+        $this->get($url)
             ->assertOk()
-            ->assertJsonCount(1, 'candidates')
-            ->assertJsonPath('candidates.0.id', $positions[1]->id)
-            ->assertJsonStructure(['candidates' => [['id', 'distance', 'seconds', 'speed', 'return_distance', 'evidence']]]);
+            ->assertSee(route('trip.update.position.detect', $trip->id));
 
         $this->getJson($url.'?id_from='.$positions[1]->id)
             ->assertOk()
             ->assertJsonCount(1, 'positions')
             ->assertJsonPath('positions.0.id', $positions[2]->id);
-    }
-
-    public function testUpdatePositionDetectPermissions(): void
-    {
-        [$owner, , , $trip] = $this->createUserVehicleDeviceRow();
-        $positions = $this->createPositions($trip, [0, 5, 0]);
-        $url = $this->route(null, $trip->id);
-
-        [$other_user] = $this->createUserVehicleDeviceRow();
-        $this->auth($other_user);
-
-        $this->postJson($url, $this->action('updatePositionDetect'))
-            ->assertNotFound();
-
-        $other_user->fill([
-            'admin' => true,
-            'admin_mode' => true,
-            'manager' => false,
-            'manager_mode' => false,
-        ]);
-        $other_user->save();
-        $this->auth($other_user);
-
-        $this->postJson($url, $this->action('updatePositionDetect'))
-            ->assertNotFound();
-
-        $other_user->fill([
-            'manager' => true,
-            'manager_mode' => true,
-        ]);
-        $other_user->save();
-        $this->auth($other_user);
-
-        $this->postJson($url, $this->action('updatePositionDetect'))
-            ->assertOk()
-            ->assertJsonCount(1, 'candidates')
-            ->assertJsonPath('candidates.0.id', $positions[1]->id);
-
-        $this->assertNotSame($owner->id, $other_user->id);
     }
 
     public function testDeleteSelectionUpdatesTripAndRelations(): void

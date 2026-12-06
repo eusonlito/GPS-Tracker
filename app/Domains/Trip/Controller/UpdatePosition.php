@@ -42,20 +42,12 @@ class UpdatePosition extends UpdateAbstract
         return ControllerService::new($this->request, $this->auth, $this->row)->data();
     }
 
+    /**
+     * @return \Illuminate\Http\JsonResponse
+     */
     protected function responseJson(): JsonResponse
     {
-        if ($response = $this->actionPost('updatePositionDetect')) {
-            return $response;
-        }
-
         return $this->json($this->factory()->fractal('live', $this->responseJsonList()));
-    }
-
-    protected function updatePositionDetect(): JsonResponse
-    {
-        return $this->json([
-            'candidates' => $this->factory()->fractal('candidate', $this->action()->updatePositionDetect()),
-        ]);
     }
 
     /**

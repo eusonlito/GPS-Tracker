@@ -1,0 +1,15 @@
+<?php return [
+    'back' => 'Back to coordinates',
+    'city' => 'City',
+    'date' => 'Date',
+    'delete' => 'Delete the selected coordinates',
+    'detect' => 'Detect outliers',
+    'empty' => 'No outlier coordinates detected with the current limits',
+    'evidence' => 'Outbound :outbound in :seconds s (:speed) · Direct :direct',
+    'location' => 'Coordinates',
+    'max-distance' => 'Max. distance',
+    'max-speed' => 'Max. speed',
+    'meta-title' => 'Trips > :title > Coordinates > Clean outliers',
+    'signal' => 'Signal',
+    'speed' => 'Speed',
+];

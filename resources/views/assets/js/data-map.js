@@ -80,7 +80,7 @@ import tripPositionDetect from './trip-position-detect';
     map.setPoints(positions);
     map.setMarkers(positions);
 
-    const detect = document.getElementById('position-detect');
+    const detect = document.getElementById('position-detect-form');
 
     if (detect) {
         tripPositionDetect(detect, map, positions);

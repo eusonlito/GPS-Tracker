@@ -14,32 +14,19 @@
     </div>
 
     <div class="col-span-12 lg:col-span-7 mt-5">
-        <form id="position-detect" class="box p-5 mb-5" data-error="{{ __('common.error.system') }}">
-            <div class="flex flex-wrap gap-3 items-end">
-                <label class="form-label mb-0">{{ __('trip-update-position.max-speed') }} (km/h)
-                    <input type="number" name="max_speed" value="{{ $max_speed }}" min="0" step="any" class="form-control block w-24 mt-1" />
-                </label>
-
-                <label class="form-label mb-0">{{ __('trip-update-position.max-distance') }} (km)
-                    <input type="number" name="max_distance" value="{{ $max_distance }}" min="0" step="any" class="form-control block w-24 mt-1" />
-                </label>
-
-                <button type="submit" class="btn btn-primary" @disabled($positions->isEmpty())>{{ __('trip-update-position.detect') }}</button>
-
-                <span role="status" data-candidate-count="{{ __('trip-update-position.candidates') }}"></span>
-            </div>
-
-            <div class="flex flex-wrap gap-3 items-center mt-3">
-                <button type="button" class="btn btn-secondary" data-select-candidates disabled>{{ __('trip-update-position.select-candidates') }}</button>
-                <label class="mb-0"><input type="checkbox" data-only-candidates disabled /> {{ __('trip-update-position.only-candidates') }}</label>
-            </div>
-        </form>
-
         <form method="get">
-            <input type="search" class="form-control form-control-lg" aria-label="{{ __('trip-update-position.filter') }}" placeholder="{{ __('trip-update-position.filter') }}" data-table-search="#position-list-table"/>
+            <div class="sm:flex sm:space-x-4">
+                <div class="flex-grow mt-2 sm:mt-0">
+                    <input type="search" class="form-control form-control-lg" placeholder="{{ __('trip-update-position.filter') }}" data-table-search="#position-list-table" />
+                </div>
+
+                <div class="sm:ml-4 mt-2 sm:mt-0 bg-white">
+                    <a href="{{ route('trip.update.position.detect', $row->id) }}" class="btn form-control-lg whitespace-nowrap">{{ __('trip-update-position.detect') }}</a>
+                </div>
+            </div>
         </form>
 
-        <form method="post" id="position-form">
+        <form method="post">
             @csrf
 
             <div class="box p-5 mt-5">
@@ -52,7 +39,7 @@
                                 <th>{{ __('trip-update-position.city') }}</th>
                                 <th class="w-1">{{ __('trip-update-position.speed') }}</th>
                                 <th class="w-1">{{ __('trip-update-position.signal') }}</th>
-                                <th class="w-1"><input type="checkbox" aria-label="{{ __('trip-update-position.select-visible') }}" data-checkall="#position-list-table > tbody" /></th>
+                                <th class="w-1"><input type="checkbox" data-checkall="#position-list-table > tbody" /></th>
                             </tr>
                         </thead>
 
@@ -61,10 +48,7 @@
 
                             <tr>
                                 <td class="w-1"><a href="#" data-map-point="{{ $each->id }}">{{ $each->date_at }}</a></td>
-                                <td class="w-1">
-                                    {!! $each->latitudeLongitudeLink() !!}
-                                    <small class="block whitespace-normal" data-candidate-evidence></small>
-                                </td>
+                                <td class="w-1">{!! $each->latitudeLongitudeLink() !!}</td>
                                 <td>
                                     @if ($each->city)
                                     <span class="d-t-m-o max-w-15" title="{{ $each->city->name }} ({{ $each->city->state->name }})">{{ $each->city->name }} ({{ $each->city->state->name }})</span>
@@ -74,7 +58,7 @@
                                 </td>
                                 <td class="w-1" data-table-sort-value="{{ $each->speed }}">@unitHuman('speed', $each->speed)</td>
                                 <td class="w-1">@status((bool)$each->signal)</td>
-                                <td class="w-1"><input type="checkbox" name="position_ids[]" value="{{ $each->id }}" aria-label="{{ $each->date_at }}" /></td>
+                                <td class="w-1"><input type="checkbox" name="position_ids[]" value="{{ $each->id }}" /></td>
                             </tr>
 
                             @endforeach

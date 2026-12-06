@@ -1,0 +1,15 @@
+<?php return [
+    'back' => 'Retour aux coordonnées',
+    'city' => 'Ville',
+    'date' => 'Date',
+    'delete' => 'Supprimer les coordonnées sélectionnées',
+    'detect' => 'Détecter les coordonnées aberrantes',
+    'empty' => 'Aucune coordonnée aberrante détectée avec les limites actuelles',
+    'evidence' => 'Aller : :outbound en :seconds s (:speed) · Trajet direct : :direct',
+    'location' => 'Coordonnées',
+    'max-distance' => 'Distance maximale',
+    'max-speed' => 'Vitesse maximale',
+    'meta-title' => 'Voyages > :title > Coordonnées > Nettoyer les coordonnées aberrantes',
+    'signal' => 'Signal',
+    'speed' => 'Vitesse',
+];

@@ -1,0 +1,15 @@
+<?php return [
+    'back' => 'Volver a coordenadas',
+    'city' => 'Ciudad',
+    'date' => 'Fecha',
+    'delete' => 'Borrar las coordenadas seleccionadas',
+    'detect' => 'Detectar coordenadas anómalas',
+    'empty' => 'No se han detectado coordenadas anómalas con los límites actuales',
+    'evidence' => 'Ida: :outbound en :seconds s (:speed) · Directa: :direct',
+    'location' => 'Coordenadas',
+    'max-distance' => 'Distancia máxima',
+    'max-speed' => 'Velocidad máxima',
+    'meta-title' => 'Viajes > :title > Coordenadas > Limpiar coordenadas anómalas',
+    'signal' => 'Señal',
+    'speed' => 'Velocidad',
+];
