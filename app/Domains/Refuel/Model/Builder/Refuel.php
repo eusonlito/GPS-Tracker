@@ -67,6 +67,11 @@ class Refuel extends BuilderAbstract
         return $this->whereDate('date_at', '<=', $date_at);
     }
 
+    public function byPositionIds(array $position_ids): self
+    {
+        return $this->whereIntegerInRaw($this->addTable('position_id'), $position_ids);
+    }
+
     /**
      * @param int $state_id
      *

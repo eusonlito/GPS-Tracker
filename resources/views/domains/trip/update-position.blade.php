@@ -16,18 +16,22 @@
     <div class="col-span-12 lg:col-span-7 mt-5">
         <form id="position-detect" class="box p-5 mb-5" data-error="{{ __('common.error.system') }}">
             <div class="flex flex-wrap gap-3 items-end">
-                <label>{{ __('trip-update-position.max-speed') }} (km/h)
-                    <input type="number" name="max_speed" value="{{ $max_speed }}" min="0" step="any" class="form-control block w-24" />
+                <label class="form-label mb-0">{{ __('trip-update-position.max-speed') }} (km/h)
+                    <input type="number" name="max_speed" value="{{ $max_speed }}" min="0" step="any" class="form-control block w-24 mt-1" />
                 </label>
-                <label>{{ __('trip-update-position.max-distance') }} (km)
-                    <input type="number" name="max_distance" value="{{ $max_distance }}" min="0" step="any" class="form-control block w-24" />
+
+                <label class="form-label mb-0">{{ __('trip-update-position.max-distance') }} (km)
+                    <input type="number" name="max_distance" value="{{ $max_distance }}" min="0" step="any" class="form-control block w-24 mt-1" />
                 </label>
+
                 <button type="submit" class="btn btn-primary" @disabled($positions->isEmpty())>{{ __('trip-update-position.detect') }}</button>
+
                 <span role="status" data-candidate-count="{{ __('trip-update-position.candidates') }}"></span>
             </div>
+
             <div class="flex flex-wrap gap-3 items-center mt-3">
                 <button type="button" class="btn btn-secondary" data-select-candidates disabled>{{ __('trip-update-position.select-candidates') }}</button>
-                <label><input type="checkbox" data-only-candidates disabled /> {{ __('trip-update-position.only-candidates') }}</label>
+                <label class="mb-0"><input type="checkbox" data-only-candidates disabled /> {{ __('trip-update-position.only-candidates') }}</label>
             </div>
         </form>
 
@@ -35,14 +39,9 @@
             <input type="search" class="form-control form-control-lg" aria-label="{{ __('trip-update-position.filter') }}" placeholder="{{ __('trip-update-position.filter') }}" data-table-search="#position-list-table"/>
         </form>
 
-        <form method="post" id="position-review"
-            data-summary="{{ __('trip-update-position.summary') }}"
-            data-refuels="{{ __('trip-update-position.refuels') }}"
-            data-notifications="{{ __('trip-update-position.notifications') }}"
-            data-confirm="{{ __('trip-update-position.confirm') }}"
-            data-review-changed="{{ __('trip-update-position.review-changed') }}">
+        <form method="post" id="position-form">
             @csrf
-            <input type="hidden" name="review" />
+
             <div class="box p-5 mt-5">
                 <div class="overflow-auto scroll-visible header-sticky">
                     <table id="position-list-table" class="table table-report font-medium text-center whitespace-nowrap" data-table-sort data-table-pagination data-table-pagination-limit="10">
@@ -85,9 +84,8 @@
             </div>
 
             <div class="box p-5 mt-5">
-                <p role="status" data-position-preview></p>
                 <div class="text-right">
-                    <button type="submit" name="_action" value="updatePositionDelete" class="btn btn-outline-danger mr-5" disabled>{{ __('trip-update-position.delete') }}</button>
+                    <button type="submit" name="_action" value="updatePositionDelete" class="btn btn-outline-danger mr-5">{{ __('trip-update-position.delete') }}</button>
                     <button type="submit" name="_action" value="updatePositionCreate" class="btn btn-primary">{{ __('trip-update-position.create') }}</button>
                 </div>
             </div>

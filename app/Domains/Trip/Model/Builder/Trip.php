@@ -3,6 +3,7 @@
 namespace App\Domains\Trip\Model\Builder;
 
 use App\Domains\CoreApp\Model\Builder\BuilderAbstract;
+use App\Domains\Position\Model\Builder\Position as PositionBuilder;
 use App\Domains\Position\Model\Position as PositionModel;
 
 class Trip extends BuilderAbstract
@@ -193,6 +194,21 @@ class Trip extends BuilderAbstract
         return $this->where('start_utc_at', '<', $start_utc_at)->orderByStartUtcAtDesc();
     }
 
+    public function byPositionDateUtcAtBetween(?string $start_at, ?string $end_at): self
+    {
+        return $this->whereIn(
+            $this->addTable('id'),
+            $this->byPositionDateUtcAtBetweenQuery($start_at, $end_at)
+        );
+    }
+
+    protected function byPositionDateUtcAtBetweenQuery(?string $start_at, ?string $end_at): PositionBuilder
+    {
+        return PositionModel::query()
+            ->select('trip_id')
+            ->whenDateUtcAtBetween($start_at, $end_at);
+    }
+
     /**
      * @param int $position_id
      *
@@ -353,6 +369,14 @@ class Trip extends BuilderAbstract
     public function whenFinished(?bool $finished): self
     {
         return $this->when(is_bool($finished), fn ($q) => $q->whereFinished($finished));
+    }
+
+    public function whenPositionDateUtcAtBetween(?string $start_at, ?string $end_at): self
+    {
+        return $this->when(
+            boolval($start_at) || boolval($end_at),
+            fn ($q) => $q->byPositionDateUtcAtBetween($start_at, $end_at)
+        );
     }
 
     /**

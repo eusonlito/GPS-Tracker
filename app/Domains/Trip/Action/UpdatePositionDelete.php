@@ -2,48 +2,48 @@
 
 namespace App\Domains\Trip\Action;
 
+use App\Domains\Position\Model\Position as PositionModel;
 use App\Domains\Trip\Model\Trip as Model;
 
 class UpdatePositionDelete extends ActionAbstract
 {
-    /**
-     * @return \App\Domains\Trip\Model\Trip
-     */
     public function handle(): Model
     {
-        $this->row = Model::query()->byId($this->row->id)->lockForUpdate()->firstOrFail();
-        $ids = $this->data['position_ids'];
-        $positions = $this->row->positions()->byIds($ids)->lockForUpdate()->pluck('id');
-
-        if (count($ids) !== $positions->count()) {
-            $this->exceptionValidator(__('trip-update-position.review-changed'));
-        }
-
-        if ($this->data['review'] !== null) {
-            $preview = $this->factory()->action($this->data)->updatePositionPreview();
-
-            if (!hash_equals($preview['review'], $this->data['review'])) {
-                $this->exceptionValidator(__('trip-update-position.review-changed'));
-            }
-        }
-
+        $this->check();
         $this->delete();
         $this->save();
 
         return $this->row;
     }
 
-    /**
-     * @return void
-     */
-    protected function delete(): void
+    protected function check(): void
     {
-        $this->row->positions()->byIds($this->data['position_ids'])->delete();
+        $this->checkPositions();
     }
 
-    /**
-     * @return void
-     */
+    protected function checkPositions(): void
+    {
+        if ($this->positionsCount() !== count($this->data['position_ids'])) {
+            $this->exceptionValidator(__('trip-update-position.error.positions'));
+        }
+    }
+
+    protected function positionsCount(): int
+    {
+        return PositionModel::query()
+            ->byTripId($this->row->id)
+            ->byIds($this->data['position_ids'])
+            ->count();
+    }
+
+    protected function delete(): void
+    {
+        PositionModel::query()
+            ->byTripId($this->row->id)
+            ->byIds($this->data['position_ids'])
+            ->delete();
+    }
+
     protected function save(): void
     {
         $this->factory()->action()->updateNameDistanceTime();

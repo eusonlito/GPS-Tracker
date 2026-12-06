@@ -2,9 +2,7 @@
 
 namespace App\Domains\Trip\Test\Controller;
 
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use App\Domains\AlarmNotification\Model\AlarmNotification as AlarmNotificationModel;
 use App\Domains\Position\Model\Position as PositionModel;
@@ -14,35 +12,49 @@ use App\Exceptions\ValidatorException;
 
 class UpdatePositionClean extends ControllerAbstract
 {
-    public function testDetectUsesUtcNeighborsAndReportsMetersAndSeconds(): void
+    public function testDetectUsesUtcNeighborsAndReportsMetrics(): void
     {
         $trip = Model::factory()->create();
-        $b = $this->position($trip, 60, 1);
-        $this->position($trip, 120, 0.01);
-        $this->position($trip, 0, 0);
+        $spike = $this->createPosition($trip, 60, 1);
 
-        $data = ['start_at' => $b->date_utc_at, 'end_at' => $b->date_utc_at];
+        $this->createPosition($trip, 120, 0.01);
+        $this->createPosition($trip, 0, 0);
+
+        $data = [
+            'start_at' => $spike->date_utc_at,
+            'end_at' => $spike->date_utc_at,
+        ];
+
         $found = $this->factory(row: $trip)->action($data)->updatePositionDetect();
 
         $this->assertCount(1, $found);
-        $this->assertSame(['id', 'distance', 'seconds', 'return_distance'], array_keys($found[0]));
-        $this->assertSame($b->id, $found[0]['id']);
+        $this->assertSame(['id', 'distance', 'seconds', 'speed', 'return_distance'], array_keys($found[0]));
+        $this->assertSame($spike->id, $found[0]['id']);
         $this->assertSame(60, $found[0]['seconds']);
         $this->assertEqualsWithDelta(111319, $found[0]['distance'], 2);
         $this->assertEqualsWithDelta(1113, $found[0]['return_distance'], 2);
+
         $after = ['start_at' => '2025-01-01 00:01:01'];
+
         $this->assertSame([], $this->factory(row: $trip)->action($after)->updatePositionDetect());
     }
 
     public function testAdjacentCandidatesDisqualifyEachOtherAcrossEitherBoundary(): void
     {
         $trip = Model::factory()->create();
-        $this->position($trip, 0, 0);
-        $b = $this->position($trip, 60, 1);
-        $c = $this->position($trip, 120, 0);
-        $this->position($trip, 180, 1);
 
-        foreach ([[], ['end_at' => $b->date_utc_at], ['start_at' => $c->date_utc_at]] as $data) {
+        $this->createPosition($trip, 0, 0);
+        $second = $this->createPosition($trip, 60, 1);
+        $third = $this->createPosition($trip, 120, 0);
+        $this->createPosition($trip, 180, 1);
+
+        $ranges = [
+            [],
+            ['end_at' => $second->date_utc_at],
+            ['start_at' => $third->date_utc_at],
+        ];
+
+        foreach ($ranges as $data) {
             $this->assertSame([], $this->factory(row: $trip)->action($data)->updatePositionDetect());
         }
     }
@@ -66,85 +78,76 @@ class UpdatePositionClean extends ControllerAbstract
     public function testLegLimits(array $times, array $longitudes, array $data, bool $expected): void
     {
         $trip = Model::factory()->create();
+        $positions = [];
 
         foreach ($times as $index => $time) {
-            $positions[] = $this->position($trip, $time, $longitudes[$index]);
+            $positions[] = $this->createPosition($trip, $time, $longitudes[$index]);
         }
 
         $found = $this->factory(row: $trip)->action($data)->updatePositionDetect();
+
         $this->assertSame($expected ? [$positions[1]->id] : [], array_column($found, 'id'));
     }
 
-    public function testReportIncludesLinkedRecordsAndDeleteHonorsScope(): void
+    public function testCommandReportsLinkedRecordsAndDeleteHonorsScope(): void
     {
         $trip = Model::factory()->create();
         $other = Model::factory()->create(['device_id' => $this->createDevice()->id]);
+        $spikes = [];
 
         foreach ([$trip, $other] as $row) {
-            $this->position($row, 0, 0);
-            $spikes[] = $this->position($row, 60, 1);
-            $this->position($row, 120, 0);
+            $this->createPosition($row, 0, 0);
+            $spikes[] = $this->createPosition($row, 60, 1);
+            $this->createPosition($row, 120, 0);
         }
 
         RefuelModel::factory()->create(['position_id' => $spikes[0]->id]);
-        AlarmNotificationModel::factory()->create(['position_id' => $spikes[0]->id, 'trip_id' => $trip->id]);
+        AlarmNotificationModel::factory()->create([
+            'position_id' => $spikes[0]->id,
+            'trip_id' => $trip->id,
+        ]);
 
         $this->assertSame(0, Artisan::call('trip:update:position:clean'));
+
         $output = Artisan::output();
+
         $this->assertStringContainsString('Position '.$spikes[0]->id.': jump', $output);
         $this->assertStringContainsString('Position '.$spikes[1]->id.': jump', $output);
         $this->assertStringContainsString('refuels=1, notifications=1', $output);
         $this->assertSame(3, $trip->positions()->count());
 
-        $this->assertSame(0, Artisan::call('trip:update:position:clean', ['--device_id' => $trip->device_id, '--delete' => true]));
+        $this->assertSame(0, Artisan::call('trip:update:position:clean', [
+            '--device_id' => $trip->device_id,
+            '--delete' => true,
+        ]));
+
         $this->assertNull($spikes[0]->fresh());
         $this->assertSame(2, $trip->positions()->count());
         $this->assertSame(3, $other->positions()->count());
     }
 
-    /**
-     * @return void
-     */
-    public function testCleanSkipsTripMovedToAnotherDeviceAfterReview(): void
+    public function testCommandFiltersByDateRange(): void
     {
-        $trip = Model::factory()->create();
-        $this->position($trip, 0, 0);
-        $spike = $this->position($trip, 60, 1);
-        $this->position($trip, 120, 0);
+        $old_trip = Model::factory()->create();
+        $recent_trip = Model::factory()->create();
 
-        Model::query()->byId($trip->id)->update(['device_id' => $this->createDevice()->id]);
-        $deleted = $this->factory(row: $trip)->action(['position_ids' => [$spike->id]])->updatePositionClean();
+        $this->createPosition($old_trip, 0, 0, 1704067200);
+        $old_spike = $this->createPosition($old_trip, 60, 1, 1704067200);
+        $this->createPosition($old_trip, 120, 0, 1704067200);
 
-        $this->assertSame(0, $deleted);
-        $this->assertSame(3, $trip->positions()->count());
-    }
+        $this->createPosition($recent_trip, 0, 0, 1735689600);
+        $recent_spike = $this->createPosition($recent_trip, 60, 1, 1735689600);
+        $this->createPosition($recent_trip, 120, 0, 1735689600);
 
-    public function testDeleteRechecksReviewedIdsUnderTripLock(): void
-    {
-        $trip = Model::factory()->create();
+        $this->assertSame(0, Artisan::call('trip:update:position:clean', [
+            '--start_at' => '2025-01-01',
+            '--end_at' => '2025-01-01',
+        ]));
 
-        foreach ([0, 1, 0, 0, 0, 0] as $index => $longitude) {
-            $positions[] = $this->position($trip, $index * 60, $longitude);
-        }
+        $output = Artisan::output();
 
-        $changed = false;
-        $level = DB::transactionLevel();
-
-        DB::listen(function (QueryExecuted $query) use ($positions, $level, &$changed) {
-            if ($changed || !str_contains($query->sql, 'from `trip`') || !str_contains($query->sql, 'for update')) {
-                return;
-            }
-
-            $changed = true;
-            $this->assertGreaterThan($level, DB::transactionLevel());
-            $positions[1]->update(['point' => PositionModel::pointFromLatitudeLongitude(0, 0)]);
-            $positions[4]->update(['point' => PositionModel::pointFromLatitudeLongitude(0, 1)]);
-        });
-
-        $this->assertSame(0, Artisan::call('trip:update:position:clean', ['--id' => $trip->id, '--delete' => true]));
-        $this->assertTrue($changed);
-        $this->assertSame(6, $trip->positions()->count());
-        $this->assertStringContainsString('deleted 0 reviewed positions', Artisan::output());
+        $this->assertStringNotContainsString('Position '.$old_spike->id.': jump', $output);
+        $this->assertStringContainsString('Position '.$recent_spike->id.': jump', $output);
     }
 
     public static function invalidOptions(): array
@@ -163,19 +166,20 @@ class UpdatePositionClean extends ControllerAbstract
     }
 
     #[DataProvider('invalidOptions')]
-    public function testInvalidOptionsFailEvenWithoutMatchingTrips(array $options): void
+    public function testInvalidOptionsFail(array $options): void
     {
         $this->expectException(ValidatorException::class);
+
         Artisan::call('trip:update:position:clean', $options);
     }
 
-    protected function position(Model $trip, int $seconds, float $longitude): PositionModel
+    protected function createPosition(Model $trip, int $seconds, float $longitude, int $base = 1735689600): PositionModel
     {
         return PositionModel::factory()->create([
             'trip_id' => $trip->id,
             'device_id' => $trip->device_id,
             'point' => PositionModel::pointFromLatitudeLongitude(0, $longitude),
-            'date_utc_at' => gmdate('Y-m-d H:i:s', 1735689600 + $seconds),
+            'date_utc_at' => gmdate('Y-m-d H:i:s', $base + $seconds),
         ]);
     }
 }

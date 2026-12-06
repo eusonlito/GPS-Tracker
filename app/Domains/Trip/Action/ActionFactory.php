@@ -85,14 +85,9 @@ class ActionFactory extends ActionFactoryAbstract
         return $this->actionHandle(UpdateNameDistanceTime::class);
     }
 
-    /**
-     * @return int
-     */
-    public function updatePositionClean(): int
+    public function updatePositionClean(): array
     {
-        $validate = $this->validate();
-
-        return $this->actionHandleTransaction(UpdatePositionClean::class, $validate->updatePositionDetect() + $validate->updatePositionPreview());
+        return $this->actionHandle(UpdatePositionClean::class, $this->validate()->updatePositionClean());
     }
 
     /**
@@ -103,28 +98,14 @@ class ActionFactory extends ActionFactoryAbstract
         return $this->actionHandle(UpdatePositionCreate::class, $this->validate()->updatePositionCreate());
     }
 
-    /**
-     * @return \App\Domains\Trip\Model\Trip
-     */
     public function updatePositionDelete(): Model
     {
         return $this->actionHandleTransaction(UpdatePositionDelete::class, $this->validate()->updatePositionDelete());
     }
 
-    /**
-     * @return array
-     */
     public function updatePositionDetect(): array
     {
         return $this->actionHandle(UpdatePositionDetect::class, $this->validate()->updatePositionDetect());
-    }
-
-    /**
-     * @return array
-     */
-    public function updatePositionPreview(): array
-    {
-        return $this->actionHandle(UpdatePositionPreview::class, $this->validate()->updatePositionPreview());
     }
 
     /**

@@ -17,6 +17,11 @@ class AlarmNotification extends BuilderAbstract
         return $this->where('alarm_id', $alarm_id);
     }
 
+    public function byPositionIds(array $position_ids): self
+    {
+        return $this->whereIntegerInRaw($this->addTable('position_id'), $position_ids);
+    }
+
     /**
      * @param int $trip_id
      *

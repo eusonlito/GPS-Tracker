@@ -6,47 +6,49 @@ use App\Domains\Core\Validate\ValidateAbstract;
 
 class UpdatePositionDetect extends ValidateAbstract
 {
-    /**
-     * @var int
-     */
     public const MAX_SPEED = 300;
 
-    /**
-     * @var int
-     */
     public const MAX_DISTANCE = 50;
 
-    /**
-     * @return array
-     */
     public function data(): array
     {
         $data = $this->data;
 
-        foreach (['max_speed' => self::MAX_SPEED, 'max_distance' => self::MAX_DISTANCE] as $key => $default) {
-            $value = $data[$key] ?? $default;
-            $data[$key] = is_numeric($value) ? (float)$value : $value;
-        }
-
-        foreach (['start_at' => '00:00:00', 'end_at' => '23:59:59'] as $key => $time) {
-            if (is_string($data[$key] ?? null) && (strlen($data[$key]) === 10)) {
-                $data[$key] .= ' '.$time;
-            }
-        }
+        $data['max_speed'] = $this->dataFloat($data['max_speed'] ?? self::MAX_SPEED);
+        $data['max_distance'] = $this->dataFloat($data['max_distance'] ?? self::MAX_DISTANCE);
+        $data['start_at'] = $this->dataDate($data['start_at'] ?? null, '00:00:00');
+        $data['end_at'] = $this->dataDate($data['end_at'] ?? null, '23:59:59');
 
         return $data;
     }
 
-    /**
-     * @return array
-     */
     public function rules(): array
     {
         return [
             'start_at' => ['bail', 'nullable', 'date_format:Y-m-d H:i:s'],
             'end_at' => ['bail', 'nullable', 'date_format:Y-m-d H:i:s', 'after_or_equal:start_at'],
-            'max_speed' => ['bail', 'required', 'numeric', 'gt:0'],
-            'max_distance' => ['bail', 'required', 'numeric', 'gt:0'],
+            'max_speed' => ['bail', 'required', 'numeric', 'min:0.001'],
+            'max_distance' => ['bail', 'required', 'numeric', 'min:0.001'],
         ];
+    }
+
+    protected function dataFloat(mixed $value): mixed
+    {
+        if (is_numeric($value) === false) {
+            return $value;
+        }
+
+        $float = floatval($value);
+
+        return is_finite($float) ? $float : false;
+    }
+
+    protected function dataDate(mixed $value, string $time): mixed
+    {
+        if (is_string($value) && (strlen($value) === 10)) {
+            return $value.' '.$time;
+        }
+
+        return $value;
     }
 }

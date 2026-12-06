@@ -2,121 +2,153 @@
 
 namespace App\Domains\Trip\Action;
 
+use Illuminate\Support\LazyCollection;
 use App\Domains\Position\Model\Position as PositionModel;
 
 class UpdatePositionDetect extends ActionAbstract
 {
-    /**
-     * @return list<array{id: int, distance: float, seconds: int, return_distance: float}>
-     */
+    protected array $candidates = [];
+
+    protected ?int $lastCandidate = null;
+
+    protected ?PositionModel $first = null;
+
+    protected ?PositionModel $second = null;
+
     public function handle(): array
     {
-        $positions = $this->row->positions()->selectRelated()->orderBy('id')->cursor();
-        $candidates = [];
-        $lastCandidate = null;
-        $a = $b = null;
+        $this->iterate();
 
-        foreach ($positions as $index => $c) {
-            if ($a && ($candidate = $this->candidate($a, $b, $c))) {
-                // Even a candidate outside the requested dates disqualifies its neighbor.
-                if ($lastCandidate === $index - 1) {
-                    unset($candidates[$lastCandidate]);
-                } elseif ($this->inRange($b->date_utc_at)) {
-                    $candidates[$index] = $candidate;
-                }
-
-                $lastCandidate = $index;
-            }
-
-            $a = $b;
-            $b = $c;
-        }
-
-        return array_values($candidates);
+        return array_values($this->candidates);
     }
 
-    /**
-     * @param \App\Domains\Position\Model\Position $a
-     * @param \App\Domains\Position\Model\Position $b
-     * @param \App\Domains\Position\Model\Position $c
-     *
-     * @return ?array
-     */
-    protected function candidate(PositionModel $a, PositionModel $b, PositionModel $c): ?array
+    protected function iterate(): void
     {
-        $start = $this->timestamp($a->date_utc_at);
-        $middle = $this->timestamp($b->date_utc_at);
-        $end = $this->timestamp($c->date_utc_at);
+        foreach ($this->positions() as $index => $position) {
+            $this->process($index, $position);
+        }
+    }
 
-        if (($start === null) || ($middle === null) || ($end === null) || ($start >= $middle) || ($middle >= $end)) {
+    protected function positions(): LazyCollection
+    {
+        return PositionModel::query()
+            ->byTripId($this->row->id)
+            ->selectRelated()
+            ->orderByFirst()
+            ->cursor();
+    }
+
+    protected function process(int $index, PositionModel $position): void
+    {
+        if ($this->first && $this->second) {
+            $this->evaluate($index, $this->first, $this->second, $position);
+        }
+
+        $this->first = $this->second;
+        $this->second = $position;
+    }
+
+    protected function evaluate(int $index, PositionModel $first, PositionModel $second, PositionModel $third): void
+    {
+        $candidate = $this->candidate($first, $second, $third);
+
+        if (empty($candidate)) {
+            return;
+        }
+
+        if ($this->lastCandidate === ($index - 1)) {
+            unset($this->candidates[$this->lastCandidate]);
+        } elseif ($this->inRange($second->date_utc_at)) {
+            $this->candidates[$index] = $candidate;
+        }
+
+        $this->lastCandidate = $index;
+    }
+
+    protected function candidate(PositionModel $first, PositionModel $second, PositionModel $third): ?array
+    {
+        $start = $this->timestamp($first->date_utc_at);
+        $middle = $this->timestamp($second->date_utc_at);
+        $end = $this->timestamp($third->date_utc_at);
+
+        if ($this->timestampsInvalid($start, $middle, $end)) {
             return null;
         }
 
         $seconds = $middle - $start;
-        $distance = $this->distance($a, $b);
+        $distance = $this->distance($first, $second);
 
-        if (!$this->exceeds($distance, $seconds)) {
+        if ($this->exceeds($distance, $seconds) === false) {
             return null;
         }
 
-        $onward = $this->distance($b, $c);
+        $onward = $this->distance($second, $third);
 
-        if (!$this->exceeds($onward, $end - $middle)) {
+        if ($this->exceeds($onward, $end - $middle) === false) {
             return null;
         }
 
-        $direct = $this->distance($a, $c);
+        $direct = $this->distance($first, $third);
 
-        if (!is_finite($direct) || $this->exceeds($direct, $end - $start) || ($direct > ($distance + $onward) * 0.1)) {
+        if ($this->directInvalid($direct, $distance, $onward, $end - $start)) {
             return null;
         }
 
-        return ['id' => $b->id, 'distance' => $distance, 'seconds' => $seconds, 'return_distance' => $direct];
+        return $this->candidateData($second, $distance, $seconds, $direct);
     }
 
-    /**
-     * @param ?string $date
-     *
-     * @return ?int
-     */
+    protected function timestampsInvalid(?int $start, ?int $middle, ?int $end): bool
+    {
+        return is_null($start)
+            || is_null($middle)
+            || is_null($end)
+            || ($start >= $middle)
+            || ($middle >= $end);
+    }
+
+    protected function directInvalid(float $direct, float $distance, float $onward, int $seconds): bool
+    {
+        return (is_finite($direct) === false)
+            || $this->exceeds($direct, $seconds)
+            || ($direct > ($distance + $onward) * 0.1);
+    }
+
+    protected function candidateData(PositionModel $position, float $distance, int $seconds, float $return_distance): array
+    {
+        return [
+            'id' => $position->id,
+            'distance' => $distance,
+            'seconds' => $seconds,
+            'speed' => $distance * 3.6 / $seconds,
+            'return_distance' => $return_distance,
+        ];
+    }
+
     protected function timestamp(?string $date): ?int
     {
+        if (empty($date)) {
+            return null;
+        }
+
         $time = strtotime($date.' UTC');
 
-        return (($time !== false) && (gmdate('Y-m-d H:i:s', $time) === $date)) ? $time : null;
+        return ($time === false) ? null : $time;
     }
 
-    /**
-     * @param \App\Domains\Position\Model\Position $from
-     * @param \App\Domains\Position\Model\Position $to
-     *
-     * @return float
-     */
     protected function distance(PositionModel $from, PositionModel $to): float
     {
         return helper()->coordinatesDistance($from->latitude, $from->longitude, $to->latitude, $to->longitude);
     }
 
-    /**
-     * @param float $distance
-     * @param int $seconds
-     *
-     * @return bool
-     */
     protected function exceeds(float $distance, int $seconds): bool
     {
-        return ($distance > $this->data['max_distance'] * 1000)
-            || ($distance * 3.6 > $this->data['max_speed'] * $seconds);
+        return ($distance > ($this->data['max_distance'] * 1000))
+            || (($distance * 3.6) > ($this->data['max_speed'] * $seconds));
     }
 
-    /**
-     * @param string $date
-     *
-     * @return bool
-     */
     protected function inRange(string $date): bool
     {
-        return (($this->data['start_at'] === null) || ($date >= $this->data['start_at']))
-            && (($this->data['end_at'] === null) || ($date <= $this->data['end_at']));
+        return (is_null($this->data['start_at']) || ($date >= $this->data['start_at']))
+            && (is_null($this->data['end_at']) || ($date <= $this->data['end_at']));
     }
 }
